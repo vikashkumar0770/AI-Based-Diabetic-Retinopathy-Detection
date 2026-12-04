@@ -1,3 +1,5 @@
+import io
+import base64
 import streamlit as st
 import numpy as np
 import pandas as pd
@@ -60,10 +62,26 @@ def show_image(img, caption=None):
     arr = np.array(img)
     if arr.dtype != np.uint8:
         arr = np.clip(arr, 0, 255).astype("uint8")
-    try:
-        st.image(arr, caption=caption, width="stretch", output_format="PNG")
-    except TypeError:
-        st.image(arr, caption=caption, use_container_width=True, output_format="PNG")
+
+    # Embed the image directly in the page as base64.
+    # This bypasses Streamlit's /media/ file server completely, which is what
+    # fails when you see a broken-image icon.
+    pil_img = Image.fromarray(arr)
+    pil_img.thumbnail((900, 900))
+    buf = io.BytesIO()
+    pil_img.save(buf, format="JPEG", quality=92)
+    b64 = base64.b64encode(buf.getvalue()).decode("utf-8")
+
+    caption_html = (
+        f"<p style='text-align:center;color:#aaa;font-size:14px'>{caption}</p>"
+        if caption
+        else ""
+    )
+    st.markdown(
+        f"<img src='data:image/jpeg;base64,{b64}' "
+        f"style='width:100%;border-radius:10px;'/>{caption_html}",
+        unsafe_allow_html=True,
+    )
 
 
 def show_dataframe(df):
@@ -271,6 +289,7 @@ disease_info = {
 # ==========================================
 
 st.title("👁 AI Based Diabetic Retinopathy Detection")
+st.caption("Build: v3-base64-images")  # if you don't see this line, the new code is NOT deployed yet
 
 st.markdown(
     """
